@@ -1,4 +1,4 @@
-import {reconcileArtistDriveAccess,syncArtistDriveAccess} from "@/lib/drive-archive";
+import {syncArtistDriveAccess} from "@/lib/drive-archive";
 import {artistSharedDriveKey,DriveError,driveFolderUrl} from "@/lib/drive-data";
 import {normalizedArtistEmail,validArtistEmail} from "@/lib/artist-access-policy";
 import {workspaceSession} from "@/lib/workspace-session";
@@ -46,7 +46,6 @@ export async function PUT(request:Request){
      VALUES($1,$2,$3,$4) ON CONFLICT(owner_id,artist_id)
      DO UPDATE SET email=excluded.email,enabled=excluded.enabled,updated_at=now()`,[s.workspaceOwnerId,body.artistId,email,body.enabled]);
    if(!body.enabled || (previous && previous.email!==email)){
-    await reconcileArtistDriveAccess(client,s.workspaceOwnerId,body.artistId,null);
     await client.query("UPDATE studio_drive_folders SET error=$3 WHERE owner_id=$1 AND subject_key=$2",[s.workspaceOwnerId,artistSharedDriveKey(body.artistId),"Condivisione da sincronizzare"]);
    }
    await client.query("COMMIT");
@@ -55,12 +54,11 @@ export async function PUT(request:Request){
    if((e as {code?:string}).code==="23505")return reply({error:"Email già associata a un altro artista."},409);
    throw e;
   }finally{client.release();}
-  if(!body.enabled)return reply({saved:true,enabled:false,driveUrl:null});
   try{
    const folderId=await syncArtistDriveAccess(s.workspaceOwnerId,body.artistId);
-   return reply({saved:true,enabled:true,driveUrl:folderId?driveFolderUrl(folderId):null});
+   return reply({saved:true,enabled:body.enabled,email,driveUrl:body.enabled&&folderId?driveFolderUrl(folderId):null});
   }catch(e){
-   return reply({saved:true,enabled:true,driveUrl:null,driveError:e instanceof DriveError?e.message:"Sincronizzazione Drive non completata. Riprova."});
+   return reply({saved:true,enabled:body.enabled,email,driveUrl:null,driveError:e instanceof DriveError?e.message:"Sincronizzazione Drive non completata. Riprova."});
   }
  }catch(e){return e instanceof DriveError?reply({error:e.message},e.status):reply({error:"Modifica accesso non completata."},503);}
 }

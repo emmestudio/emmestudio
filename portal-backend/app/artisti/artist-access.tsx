@@ -19,8 +19,8 @@ export default function ArtistAccess({artistId}:{artistId:string}){
   try{
    const r=await fetch("/api/artist-access",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({artistId,email,enabled:next})});
    const d=await r.json();if(!r.ok)throw Error(d.error);
-   setEnabled(d.enabled);setDriveUrl(d.driveUrl??null);
-   setMessage(d.driveError?"Area Artista attiva; cartella Drive da sincronizzare. "+d.driveError:d.enabled?"Area Artista abilitata.":"Accesso disabilitato.");
+   setEmail(d.email??email.trim().toLowerCase());setEnabled(d.enabled);setDriveUrl(d.driveUrl??null);
+   setMessage(d.driveError?(d.enabled?"Email salvata e Area Artista attiva. Cartella Drive da sincronizzare. ":"Accesso al portale disabilitato. La revoca dei permessi della cartella Drive richiede ancora la sincronizzazione. ")+d.driveError:d.enabled?"Area Artista abilitata.":"Accesso disabilitato.");
   }catch(e){setMessage(e instanceof Error?e.message:"Modifica non riuscita");}
   finally{setBusy(false);}
  }
